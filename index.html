@@ -1626,6 +1626,36 @@ body:has(.fe-layar,.kam-layar) .toast{bottom:auto;top:calc(70px + env(safe-area-
 @media (max-width:600px){.setup-head .eyebrow{font-size:12px;white-space:nowrap}}
 .langkah-bunyi{display:flex;flex-direction:column;gap:10px;padding-left:22px;margin:0;text-align:left;font-size:15px}
 .langkah-bunyi a{font-weight:800;color:var(--primary-text, var(--primary))}
+
+/* ---- 2.1.1: jam & cuaca di samping logo pada layar PIN laptop ---- */
+@media (min-width:601px){
+  .login-hero .hero-atas{flex-wrap:nowrap;container-type:inline-size;gap:12px}
+  .login-hero .brand{flex:0 1 auto;min-width:0;font-size:20px;gap:10px;white-space:nowrap;overflow:hidden}
+  .login-hero .brand .maskot{width:40px!important;height:40px!important}
+  .login-hero .brand .logo-bulat{width:50px;height:50px;flex:0 0 auto}
+  .login-hero .jam-login{flex:0 0 auto;padding:7px 12px;column-gap:8px;row-gap:1px;border-radius:14px}
+  .login-hero .jam-login .ikon-waktu,.login-hero .jam-login .cuaca-chip .cuaca-ikon{width:24px;height:24px}
+  .login-hero .jam-login .jam-waktu,.login-hero .jam-login .cuaca-chip strong{font-size:16.5px}
+  .login-hero .jam-login .jam-tanggal,.login-hero .jam-login .cuaca-chip{font-size:11.5px}
+  .login-hero .jam-login .cuaca-wadah{margin-left:2px;padding-left:10px}
+  .login-hero .jam-login .cuaca-chip{column-gap:6px}
+}
+/* kartu sempit: label cuaca disembunyikan dulu (ikon dan suhu tetap), baru kemudian ukuran logo dikecilkan */
+@container (max-width:450px){
+  .login-hero .jam-login .cuaca-chip .cuaca-label{display:none}
+  .login-hero .jam-login .cuaca-chip{grid-template-areas:"ik suhu" "ik suhu"}
+}
+@container (max-width:420px){
+  .login-hero .hero-atas{gap:8px}
+  .login-hero .brand{font-size:17px;gap:7px}
+  .login-hero .brand .logo-bulat{width:38px;height:38px}
+  .login-hero .brand .maskot{width:30px!important;height:30px!important}
+  .login-hero .jam-login{padding:6px 9px;column-gap:6px}
+  .login-hero .jam-login .jam-waktu,.login-hero .jam-login .cuaca-chip strong{font-size:15px}
+  .login-hero .jam-login .jam-tanggal{font-size:11px}
+  .login-hero .jam-login .ikon-waktu,.login-hero .jam-login .cuaca-chip .cuaca-ikon{width:22px;height:22px}
+  .login-hero .jam-login .cuaca-wadah{padding-left:8px}
+}
 </style>
 </head>
 <body>
@@ -5099,12 +5129,13 @@ Object.assign(AKSI, {
 });
 
 /* ============ Jam real time (Owi) ============ */
-let fmtJam, fmtTglPanjang, fmtTglPendek;
+let fmtJam, fmtTglPanjang, fmtTglPendek, fmtTglSedang;
 function aturFormat(){
   FMT_RP = new Intl.NumberFormat(LOKAL,{style:"currency",currency:"IDR",currencyDisplay:"narrowSymbol",maximumFractionDigits:0});
   fmtJam = new Intl.DateTimeFormat(LOKAL, {hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:false});
   fmtTglPanjang = new Intl.DateTimeFormat(LOKAL, {weekday:"long", day:"numeric", month:"long", year:"numeric"});
   fmtTglPendek = new Intl.DateTimeFormat(LOKAL, {weekday:"short", day:"numeric", month:"short"});
+  fmtTglSedang = new Intl.DateTimeFormat(LOKAL, {weekday:"short", day:"numeric", month:"short", year:"numeric"});
   try { _namaNegara = null; } catch(e){}
 }
 aturFormat();
@@ -5112,7 +5143,8 @@ function zonaWaktu(d){ try { return (new Intl.DateTimeFormat("id-ID", {timeZoneN
 function isiJam(el){
   const d = new Date(), pendek = el.classList.contains("jam-kecil") || window.innerWidth < 600;
   el.querySelector(".jam-waktu").innerHTML = '<span class="jw-angka">'+(pendek ? fmtJam.format(d).slice(0, 5) : fmtJam.format(d))+'</span><span class="jw-zona">'+zonaWaktu(d)+'</span>';
-  el.querySelector(".jam-tanggal").textContent = (pendek ? fmtTglPendek : fmtTglPanjang).format(d);
+  /* jam di layar PIN laptop memakai tanggal ringkas supaya muat di samping logo */
+  el.querySelector(".jam-tanggal").textContent = (pendek ? fmtTglPendek : el.classList.contains("jam-login") ? fmtTglSedang : fmtTglPanjang).format(d);
   const w = waktuHari(), ik = el.querySelector(".ikon-waktu");
   if (ik && ik.dataset.w !== w) ik.outerHTML = ikonWaktuHTML(w);
 }
@@ -7028,7 +7060,7 @@ function seksiInstall(){
 Object.assign(AKSI, {"install-app": () => installSekarang()});
 
 /* ============ Privasi (Lingling): yang dibagikan ke pasangan + sembunyi kilat ============ */
-const VERSI_APP = "2.1.0";
+const VERSI_APP = "2.1.1";
 const PRIVASI = [
   ["ringkasan", "Ringkasan bulanan", "Total pemasukan dan pengeluaran per periode"],
   ["saldo", "Total saldo dompet", "Jumlah uang di semua dompetmu"],
@@ -12900,6 +12932,9 @@ Object.assign(AKSI, {
    dasar → jaga (selalu ada) → halaman selain Beranda → jendela yang terbuka (modal, foto, editor, kamera, Kilas Balik).
    Back menutup lapisan paling atas. Di Beranda/login, back pertama memberi peringatan, back kedua keluar. */
 const NAV = {d:0, abaikan:0, peringatan:0, aktif:false, tunggu:false};
+/* posisi gulir diatur aplikasi sendiri: browser tidak boleh mengembalikan posisi lama saat riwayat mundur
+   (dulu membuat halaman baru terbuka di bawah setelah menu Lainnya ditutup) */
+try { if ("scrollRestoration" in history) history.scrollRestoration = "manual"; } catch(e){}
 const NAV_LAPIS = ".ob-kepala.mencari, #ob-emoji-panel:not([hidden]), .backdrop, .foto-layar, .fe-layar, .kam-layar, .kb-layar, .ob-tekan";
 const navBisaKeluarGanda = () => kbDiHP() || matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 function navLapisTerbuka(){ return [...document.querySelectorAll(NAV_LAPIS)]; }
@@ -13193,6 +13228,9 @@ function render(){
   const app = document.getElementById("app");
   const sb = document.querySelector(".sidebar"), sbY = sb ? sb.scrollTop : null;
   pinAktif = null;
+  /* pindah halaman (lewat jalur mana pun) selalu mulai dari atas; render ulang di halaman yang sama tidak menggulir */
+  const kunciHal = S.layar + "|" + (S.layar === "app" ? S.halaman : ""), gantiHal = kunciHal !== S.halTerakhir;
+  S.halTerakhir = kunciHal;
   if (S.layar === "sambutan"){ app.innerHTML = layarSambutan(); }
   else if (S.layar === "daftar"){ app.innerHTML = layarDaftar(); setelahRenderDaftar(); }
   else if (S.layar === "tanya-pasangan"){ app.innerHTML = layarTanyaPasangan(); }
@@ -13211,6 +13249,7 @@ function render(){
   }
   if (!document.querySelector("#ob-emoji-panel:not([hidden])")) document.documentElement.classList.remove("ob-emoji");
   if (S.halaman !== "obrolan") S.obCari = null;
+  if (gantiHal) window.scrollTo(0, 0);
   if (NAV.aktif) queueMicrotask(navSelaraskan);
 }
 function mulai(){
