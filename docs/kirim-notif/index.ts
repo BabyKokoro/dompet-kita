@@ -69,12 +69,26 @@ export async function kirimPush(l: {endpoint: string, p256dh: string, auth: stri
   return r.status;
 }
 
+/* ---------- Pembatas laju sederhana per instance (3.0.1) ---------- */
+// Pemanggil sah: pg_cron tiap 5 menit + pemicu pesan obrolan. 30 permintaan per menit sudah sangat longgar.
+const BATAS_PER_MENIT = 30;
+let jendelaMulai = 0, jumlahJendela = 0;
+export function lewatBatas(sekarang = Date.now()): boolean {
+  if (sekarang - jendelaMulai >= 60000){ jendelaMulai = sekarang; jumlahJendela = 0; }
+  jumlahJendela++;
+  return jumlahJendela > BATAS_PER_MENIT;
+}
+
 /* ---------- Penanganan permintaan ---------- */
 export async function tangani(req: Request, supabaseUrl: string, fetchFn = fetch): Promise<Response> {
-  const json = (v: unknown, s = 200) => new Response(JSON.stringify(v), {status: s, headers: {"Content-Type": "application/json"}});
+  const json = (v: unknown, s = 200, h: Record<string, string> = {}) =>
+    new Response(JSON.stringify(v), {status: s, headers: Object.assign({"Content-Type": "application/json", "Cache-Control": "no-store"}, h)});
   const rahasia = req.headers.get("x-rahasia-cron") || "";
   const apikey = req.headers.get("apikey") || "";
   if (req.method !== "POST" || !rahasia || !apikey) return json({ok: true, pesan: "Dompet Kita: kirim-notif siap."});
+  if (lewatBatas()) return json({ok: false, pesan: "Terlalu sering."}, 429, {"Retry-After": "60"});
+  // rahasia cron selalu 64 huruf heksadesimal; yang lain langsung ditolak tanpa menyentuh database
+  if (!/^[0-9a-f]{64}$/.test(rahasia) || apikey.length > 300) return json({ok: false, pesan: "Tidak diizinkan."}, 401);
   const rpc = async (nama: string, arg: object) => {
     const r = await fetchFn(supabaseUrl + "/rest/v1/rpc/" + nama, {method: "POST", headers: {"apikey": apikey, "Content-Type": "application/json"}, body: JSON.stringify(arg)});
     const t = await r.text();
@@ -101,7 +115,10 @@ export async function tangani(req: Request, supabaseUrl: string, fetchFn = fetch
     if (hilang.length) await rpc("notif_hapus_langganan", {p_rahasia: rahasia, p_ids: [...new Set(hilang)]});
     return json({ok: true, terkirim, gagal, dihapus: hilang.length});
   } catch(e){
-    return json({ok: false, pesan: String(e && (e as Error).message || e)}, 500);
+    // detail kesalahan hanya masuk log Supabase, tidak dikirim balik ke pemanggil
+    console.error("kirim-notif:", e);
+    const ditolak = /Tidak diizinkan/.test(String(e && (e as Error).message || e));
+    return json({ok: false, pesan: ditolak ? "Tidak diizinkan." : "Gagal mengirim notifikasi."}, ditolak ? 401 : 500);
   }
 }
 

@@ -2,6 +2,15 @@
 
 Format versi: `besar.fitur.perbaikan`. Kolom **SQL** menandai rilis yang butuh SQL baru di Supabase.
 
+## 3.0.1 · Pengamanan · SQL 9
+- **Pembatas laju (rate limit)** di server untuk semua permintaan tulis: 600 per 5 menit per akun, dan lebih ketat untuk endpoint sensitif (buat Dompet Kita, kode QR, lupa PIN lewat Gmail, cabut perangkat, Obrolan). Kelebihan dijawab HTTP 429; aplikasi menampilkan pesan "coba lagi sebentar lagi".
+- **Unggah media Obrolan** dibatasi 60 berkas per 10 menit dan total 800 MB per Dompet Kita (meteran ikut 800 MB).
+- **Izin server lebih ketat:** brankas hanya menerima kunci yang dikenal (`meta`, `bersama`, `pribadi.<id>`) dengan ukuran wajar dan tidak bisa dihapus langsung lewat API; anggota tidak bisa mengeluarkan anggota lain lewat hapus langsung; reaksi hanya untuk pesan di Dompet Kita yang sama; fungsi media tertutup untuk yang belum masuk; kode QR aktif maks. 5; panjang teks dibatasi.
+- **Realtime privat:** sinyal "sedang mengetik" dan "sudah dibaca" hanya bisa diterima dan dikirim anggota Dompet Kita yang sama.
+- **Content-Security-Policy:** hanya skrip aplikasi ini yang boleh jalan, koneksi hanya ke Supabase project ini dan layanan cuaca.
+- **Tahan XSS:** data dari pasangan, server, atau file backup dirapikan sebelum tampil (id, warna, avatar, negara, gambar mini); emoji reaksi dan siaran realtime diperiksa.
+- **Edge Function `kirim-notif`:** menolak rahasia yang formatnya salah tanpa menyentuh database, batas 30 panggilan per menit, pesan error internal tidak dikirim balik.
+
 ## 3.0.0 · Tampilan baru (Desember 2026)
 - **Beranda ringkas:** ringkasan; kartu info penting (tagihan jatuh tempo, Owi, Croc malam hari, Snaily, Garu, Kilas Balik, Lupi, Alpha); kartu info santai yang bergeser tiap 8 detik (cuaca 2 maskot, Kata Piggy, streak Jago, hari hemat Croc, Bersama Dompet Kita, kilas minggu ini); Transaksi terbaru | Pembagian per kategori; Hari jadi kita memanjang; Eli | Jamal; **Atur Beranda** untuk kartu tambahan.
 - **Warna per fitur** dari maskot (8 keluarga warna), kartu ikut warna fiturnya. Pedoman di `DESIGN.md`.

@@ -1,4 +1,4 @@
-# KEAMANAN · Dompet Kita 3.0.0
+# KEAMANAN · Dompet Kita 3.0.1
 
 ## 1. Ringkasan
 
@@ -58,12 +58,46 @@ Kalau salah satu rahasia ini sempat terunggah: ganti rahasianya segera (rotate k
 
 ## 6. Perlindungan di server
 
-- Semua tabel memakai Row Level Security. Pengecekan keanggotaan lewat `anggota_dari(rumah)`.
-- Tabel inti (`brankas`, `kode_pasang`, `perangkat`, `notif_*`, `pin_cadangan`) hanya bisa ditulis lewat fungsi `security definer` yang memeriksa keanggotaan dan memvalidasi isi.
+### 6a. Izin dicek di server untuk setiap permintaan
+
+Semua tabel memakai Row Level Security. Keanggotaan dicek dengan `anggota_dari(rumah)` (akun yang sedang masuk harus anggota rumah itu). Tidak ada satu pun endpoint yang bisa dipakai tanpa login, kecuali tiga fungsi untuk Edge Function yang dijaga rahasia cron.
+
+| Endpoint | Siapa yang boleh | Pengecekan tambahan |
+|---|---|---|
+| Baca `rumah`, `anggota`, `brankas`, `perangkat` | Anggota rumah | Tidak ada tulis langsung, tidak ada hapus langsung (3.0.1) |
+| `buat_rumah` | Akun Google (bukan anonim) | Satu akun satu rumah |
+| `simpan_brankas` | Anggota rumah | Kunci hanya `meta`/`bersama`/`pribadi.<id>`, isi objek JSON ≤ 8 MB, cek versi |
+| `buat_kode_pasang` / `pakai_kode_pasang` | Anggota / akun yang masuk | Kode acak 64 huruf, sekali pakai, 5 menit, maks. 5 aktif |
+| `lapor_perangkat`, `cabut_perangkat`, `hapus_catatan_perangkat` | Anggota rumah | Panjang teks dibatasi |
+| `obrolan`, `obrolan_baca`, `rumah_profil` | Anggota rumah (RLS) | Waktu dari jam server, panjang teks dibatasi |
+| `obrolan_reaksi` | Anggota rumah (RLS) | Pesan yang diberi reaksi harus di rumah yang sama |
+| `obrolan_media`, Storage `obrolan` | Anggota rumah | Folder = id rumah, nama berkas rapi, 3 MB, terenkripsi, kuota |
+| `media_*` | Anggota rumah | Tertutup untuk yang belum masuk |
+| `notif_vapid`, `notif_simpan`, `notif_hapus` | Anggota rumah | Endpoint harus `https://`, jadwal ≤ 200, teks dipotong |
+| `notif_ambil`, `notif_simpan_vapid`, `notif_hapus_langganan` | Edge Function | Rahasia cron 64 huruf |
+| `pin_cadangan_simpan` / `_hapus` | Anggota rumah | Email valid |
+| `pin_cadangan_ambil` | Sesi yang baru masuk dengan kode email (≤ 15 menit) | Email harus sama dengan yang terdaftar |
+| Realtime `dompet-kita-<rumah>` | Anggota rumah (channel privat, 3.0.1) | Policy di `realtime.messages` |
+
+### 6b. Pembatas laju (rate limit), sejak 3.0.1
+
+- Semua permintaan tulis ke API data lewat `privat.cek_permintaan()` sebelum diproses. Batas umum 600 per 5 menit per akun; endpoint sensitif punya batas sendiri (daftar lengkap di [SPEC.md](SPEC.md) bagian 12). Kelebihan dijawab **HTTP 429**.
+- Unggah media Obrolan: maks. 60 berkas per 10 menit dan 800 MB per Dompet Kita.
+- Edge Function `kirim-notif`: maks. 30 panggilan per menit, rahasia yang formatnya salah langsung ditolak.
+- Login, kode email, dan token diatur oleh **Supabase Auth Rate Limits** (dashboard).
+- Batasan: permintaan baca (GET) tidak bisa dihitung di database. Pengamannya RLS (yang terbaca hanya data rumah sendiri) dan batas platform Supabase. Untuk yang belum masuk, hitungan memakai alamat IP dari header `x-forwarded-for` yang bisa dipalsukan; karena itu fungsi tanpa login juga punya batas total.
+
+### 6c. Lain-lain
+
 - `simpan_brankas` memakai cek versi agar perangkat tidak saling menimpa.
-- Kode QR sekali pakai, berlaku 5 menit. Perangkat QR yang dicabut langsung kehilangan akses.
-- Pembuatan rumah baru hanya untuk akun Google (bukan akun anonim QR).
-- Media obrolan di bucket privat, dibatasi per rumah, maks. 3 MB, hanya `application/octet-stream` (terenkripsi).
+- Perangkat QR yang dicabut langsung kehilangan akses.
+- Tidak ada SQL dinamis (`EXECUTE`) di fungsi mana pun; semua nilai masuk sebagai parameter, jadi **tidak bisa disisipi SQL**. Aplikasi memanggil API dengan JSON dan `encodeURIComponent` untuk filter.
+
+### 6d. Perlindungan di browser (XSS)
+
+- **Content-Security-Policy**: hanya skrip aplikasi ini (dikenali dari hash-nya) yang boleh jalan. Skrip sisipan, `onerror`, `javascript:`, `<object>`, dan `<iframe>` ditolak browser. Koneksi keluar hanya ke Supabase project ini, Open-Meteo, dan BigDataCloud.
+- Semua teks bebas di-esc saat tampil. Isian struktur (id, warna, avatar, negara, gambar mini) dari sinkron, backup, atau pesan pasangan dirapikan dulu.
+- Diuji otomatis (test39): seluruh data diisi muatan XSS lalu 18 halaman dan modal ubahnya dibuka; tidak ada HTML yang tersisip dan tidak ada skrip yang jalan.
 
 ## 7. Layanan pihak ketiga
 
@@ -76,9 +110,16 @@ Kalau salah satu rahasia ini sempat terunggah: ganti rahasianya segera (rotate k
 
 Tidak ada iklan, analitik, atau pelacak.
 
-## 8. Daftar periksa berkala
+## 8. Batasan yang diketahui
+
+- **PIN 6 angka bisa ditebak secara offline oleh anggota rumah.** Pasangan (atau siapa pun yang memegang akses database) bisa membaca `meta` yang berisi kunci terbungkus PIN. Dengan perangkat keras yang kuat, 1 juta kemungkinan PIN bisa dicoba di luar aplikasi dalam hitungan menit sampai jam. Untuk data yang benar-benar pribadi dari pasangan, rencana perbaikan: PIN lebih panjang / kata sandi opsional, atau kunci pribadi tidak disimpan di server. Belum diubah di 3.0.1.
+- Anggota rumah bisa menimpa brankas profil lain (tidak bisa membacanya). Server tidak tahu profil mana milik akun mana karena profil hanya ada di dalam data terenkripsi.
+
+## 9. Daftar periksa berkala
 
 - [ ] 2FA aktif di GitHub dan Supabase.
 - [ ] Tidak ada rahasia di repo (cari kata `service_role`, `secret`, `password`).
 - [ ] Backup file dibuat setidaknya sebulan sekali dan disimpan di tempat aman.
 - [ ] Daftar perangkat di Pengaturan → Sinkron dicek; cabut perangkat yang tidak dikenal.
+- [ ] Supabase **Advisors → Security Advisor** tidak menunjukkan peringatan merah.
+- [ ] SQL terbaru (bagian 9) sudah dijalankan dan Edge Function `kirim-notif` memakai kode terbaru.

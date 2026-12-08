@@ -1,4 +1,4 @@
-# ERD · Struktur data Dompet Kita 3.0.0
+# ERD · Struktur data Dompet Kita 3.0.1
 
 Data ada di dua tempat: **perangkat** (sumber utama) dan **Supabase** (salinan terenkripsi untuk sinkron, plus fitur yang butuh server).
 
@@ -123,7 +123,7 @@ Tabel tanpa relasi:
 - `notif_kunci` (satu baris): kunci VAPID dan rahasia cron. Tidak bisa dibaca aplikasi.
 
 Storage:
-- Bucket privat `obrolan`, jalur `<rumah_id>/<id_berkas>`, isi terenkripsi, maks. 3 MB per berkas.
+- Bucket privat `obrolan`, jalur `<rumah_id>/<id_berkas>`, isi terenkripsi, maks. 3 MB per berkas, maks. 60 unggahan per 10 menit dan total 800 MB per rumah (3.0.1).
 
 ### Hak akses
 
@@ -135,7 +135,13 @@ Storage:
 | notif_langganan, notif_jadwal, notif_kunci | Tidak ada | Lewat fungsi `notif_*` |
 | pin_cadangan | Tidak ada, termasuk pasangan | `pin_cadangan_simpan` / `_hapus`; diambil hanya lewat `pin_cadangan_ambil` setelah verifikasi email |
 
-Pengecekan anggota memakai fungsi `anggota_dari(rumah)`.
+Pengecekan anggota memakai fungsi `anggota_dari(rumah)`. Sejak 3.0.1 brankas dan anggota tidak bisa dihapus langsung lewat API (tidak ada policy delete).
+
+Skema `privat` (3.0.1, tidak terbuka lewat API):
+- `privat.batas_laju` (kunci, jendela, jumlah): hitungan permintaan per akun/IP per jendela waktu untuk rate limit. Dibersihkan tiap jam oleh pg_cron.
+- Fungsi `privat.cek_permintaan()` (dipasang sebagai `pgrst.db_pre_request`), `privat.cek_laju()`, `privat.media_boleh_unggah()`, `privat.rumah_dari_topik()`.
+
+Realtime: policy di `realtime.messages` mengizinkan anggota rumah menerima dan mengirim siaran di topik `dompet-kita-<rumah_id>`.
 
 ## 2. Perangkat
 

@@ -3,7 +3,7 @@
 Aplikasi pencatat keuangan pribadi dan berdua (pasangan), berbentuk PWA satu file. Data dikunci dengan PIN di perangkat, dan bisa disinkronkan antarperangkat lewat Supabase dalam keadaan terenkripsi.
 
 - Alamat: https://babykokoro.github.io/dompet-kita/
-- Versi: 3.0.0
+- Versi: 3.0.1
 - Bahasa tampilan: Indonesia dan Inggris
 
 ## Isi repo
@@ -29,7 +29,8 @@ Aplikasi pencatat keuangan pribadi dan berdua (pasangan), berbentuk PWA satu fil
 | [KEAMANAN.md](docs/KEAMANAN.md) | Apa yang dienkripsi, apa yang terlihat server, aturan rahasia |
 | [CHANGELOG.md](docs/CHANGELOG.md) | Riwayat versi |
 | [PANDUAN-SUPABASE.md](docs/PANDUAN-SUPABASE.md) | Langkah menyiapkan Supabase dari nol |
-| [skema-lengkap.sql](docs/skema-lengkap.sql) | Seluruh SQL Supabase dalam satu file |
+| [skema-lengkap.sql](docs/skema-lengkap.sql) | Seluruh SQL Supabase dalam satu file (bagian 1–9) |
+| [skema-9-keamanan.sql](docs/skema-9-keamanan.sql) | Tambahan 3.0.1 saja: rate limit, izin lebih ketat, realtime privat |
 | [kirim-notif/index.ts](docs/kirim-notif/index.ts) | Kode Edge Function notifikasi (tanpa rahasia) |
 
 ## Cara memasang (GitHub Pages)

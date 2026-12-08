@@ -1,4 +1,4 @@
-# SPEC · Spesifikasi teknis Dompet Kita 3.0.0
+# SPEC · Spesifikasi teknis Dompet Kita 3.0.1
 
 ## 1. Arsitektur
 
@@ -133,3 +133,35 @@ Aktif otomatis (sejak 2.3.0) untuk pemilik perangkat yang tersambung lewat Googl
 
 - Excel (.xlsx) dibuat langsung di browser tanpa pustaka luar.
 - PDF lewat jendela cetak browser dengan tata letak khusus cetak (kop "Disusun oleh Bee-bee").
+
+## 12. Pengamanan (3.0.1)
+
+**Di browser**
+- **Content-Security-Policy** (meta tag, dibuat saat build): `script-src` hanya hash SHA-256 skrip aplikasi, tanpa `unsafe-inline`; `connect-src` hanya Supabase project ini, Open-Meteo, dan BigDataCloud; `object-src`, `frame-src`, `base-uri` dikunci. Skrip sisipan atau atribut `onerror` dari data mana pun tidak dijalankan browser.
+- **Teks bebas** (nama, catatan, judul, dll.) selalu lewat `esc()` saat masuk HTML.
+- **`rapikanAman()`**: data yang masuk dari luar perangkat (sinkron, backup, isi pesan dari pasangan, `meta` di server) dirapikan dulu: `id`/`…Id`/`…Oleh` hanya `[A-Za-z0-9_.:-]`, `warna` harus warna CSS sederhana, `avatar` harus maskot yang dikenal, `negara` dua huruf, `thumb` hanya `data:image/…;base64` atau `blob:`.
+- Emoji reaksi dipotong 16 karakter dan di-esc; siaran realtime dengan isi tidak wajar diabaikan.
+- Respons HTTP 429 dari Supabase ditampilkan sebagai pesan ramah; sinkron mencoba lagi pada putaran berikutnya.
+
+**Di server (SQL 9)**
+- `privat.cek_permintaan()` dijalankan PostgREST sebelum setiap permintaan (`pgrst.db_pre_request`). Permintaan tulis (POST/PATCH/PUT/DELETE) dihitung per akun (`sub` di JWT) atau per IP untuk yang belum masuk:
+
+| Endpoint | Batas |
+|---|---|
+| Semua permintaan tulis (semua aplikasi di project) | 600 / 5 menit |
+| `rpc/buat_rumah` | 10 / jam |
+| `rpc/buat_kode_pasang` | 20 / 10 menit (dan maks. 5 kode aktif) |
+| `rpc/pakai_kode_pasang` | 10 / 10 menit |
+| `rpc/pin_cadangan_ambil` | 10 / 15 menit |
+| `rpc/pin_cadangan_simpan`, `rpc/pin_cadangan_hapus` | 20 / jam |
+| `rpc/cabut_perangkat`, `rpc/hapus_catatan_perangkat` | 30 / 10 menit |
+| `rpc/notif_simpan`, `rpc/media_simpan_galeri` | 120 / 10 menit |
+| tabel `obrolan`, `obrolan_reaksi` | 120 / menit |
+| tabel `obrolan_media` | 60 / 10 menit |
+| `rpc/notif_ambil`, `notif_simpan_vapid`, `notif_hapus_langganan` | 60 / menit per IP, 300 / menit total |
+| Unggah ke Storage `obrolan` | 60 berkas / 10 menit, total 800 MB per rumah (lewat policy) |
+| Edge Function `kirim-notif` | 30 / menit per instance |
+| Supabase Auth (email, OTP, token, anonim) | Bawaan Supabase, diatur di dashboard (lihat PANDUAN) |
+
+- Permintaan baca (GET) tidak bisa dihitung di database karena transaksinya read-only; dibatasi RLS (hanya data rumah sendiri) dan batas platform Supabase.
+

@@ -32,7 +32,7 @@ Prinsip: **satu perangkat untuk satu orang** (sejak 2.3.0). Pasangan bergabung d
 | Tidak kehilangan data | Backup file, sinkron antarperangkat, 4 cara pemulihan PIN |
 | Nyaman dipakai | Tampilan HP satu tangan, laptop tanpa ruang kosong, mode gelap, bahasa Indonesia dan Inggris |
 
-## 4. Ruang lingkup fitur (3.0.0)
+## 4. Ruang lingkup fitur (3.0.1)
 
 ### Utama
 - **Beranda:** ringkasan bulan ini; info penting (tagihan jatuh tempo, pengingat); info santai yang bergantian (cuaca, Kata Piggy, streak, hari hemat, kilas minggu); transaksi terbaru; pembagian per kategori; Hari jadi; kutipan Eli dan doa Jamal; Atur Beranda.
@@ -60,6 +60,7 @@ Prinsip: **satu perangkat untuk satu orang** (sejak 2.3.0). Pasangan bergabung d
 - Pemulihan PIN: kode pemulihan 20 karakter (wajib saat daftar), pertanyaan keamanan, sidik jari / wajah (perangkat yang mendukung), kode lewat Gmail (aktif otomatis saat tersambung lewat Google).
 - Sinkron antarperangkat lewat Google atau scan QR, daftar perangkat dan cabut akses.
 - Backup dan pulihkan dari file.
+- Pengamanan server dan browser (3.0.1): rate limit di setiap endpoint, izin dicek di server untuk setiap permintaan, RLS di semua tabel, realtime privat, Content-Security-Policy, tahan SQL injection dan XSS. Rincian di [KEAMANAN.md](KEAMANAN.md).
 
 ### Kenyamanan
 - Mode terang / gelap / ikuti perangkat, animasi bisa dimatikan, sembunyikan nominal.

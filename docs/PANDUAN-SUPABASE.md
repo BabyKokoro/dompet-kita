@@ -69,17 +69,23 @@ Harus dibuat **sebelum** menjalankan SQL bagian notifikasi.
 3. Di pengaturan fungsi, **matikan "Verify JWT"**. Fungsi ini dipanggil oleh database dengan publishable key + rahasia cron, bukan token login.
 4. Deploy. Kunci VAPID dibuat otomatis oleh fungsi ini pada panggilan pertama.
 
+Kalau fungsinya sudah ada dan kode di repo berubah (misalnya 3.0.1): buka fungsinya → **Code** → ganti seluruh isinya dengan [kirim-notif/index.ts](kirim-notif/index.ts) → **Deploy**. "Verify JWT" tetap mati.
+
 ## 6. Jalankan SQL
 
 1. **SQL Editor → New query**.
 2. Tempel seluruh isi [skema-lengkap.sql](skema-lengkap.sql) → **Run**.
 3. Berhasil kalau tidak ada pesan error merah. Bagian notifikasi menampilkan satu angka (nomor permintaan), itu normal.
 
-SQL ini membuat semua tabel, aturan akses (RLS), fungsi, bucket Storage `obrolan`, ekstensi `pg_cron` & `pg_net`, dan jadwal notifikasi tiap 5 menit.
+SQL ini membuat semua tabel, aturan akses (RLS), fungsi, bucket Storage `obrolan`, ekstensi `pg_cron` & `pg_net`, jadwal notifikasi tiap 5 menit, pembatas laju (rate limit), dan aturan siaran realtime.
+
+Project yang sudah berjalan cukup menjalankan SQL tambahan versi terbaru, misalnya [skema-9-keamanan.sql](skema-9-keamanan.sql) untuk 3.0.1.
 
 ## 7. Realtime
 
-Tidak perlu disetel. Obrolan memakai kanal **Broadcast** (`dompet-kita-<rumah>`) hanya untuk sinyal "ada pesan baru" dan "sedang mengetik"; isi pesan tetap diambil dari tabel `obrolan` yang terenkripsi.
+Obrolan memakai kanal **Broadcast** privat (`dompet-kita-<rumah>`) hanya untuk sinyal "ada pesan baru", "sedang mengetik", dan "sudah dibaca"; isi pesan tetap diambil dari tabel `obrolan` yang terenkripsi. Sejak 3.0.1 hanya anggota Dompet Kita yang sama yang bisa bergabung (aturan dari SQL 9).
+
+Opsional, setelah semua perangkat memakai 3.0.1: **Realtime → Settings → matikan "Allow public access"** supaya channel publik tidak bisa dipakai sama sekali. Ini berlaku untuk seluruh project, jadi aplikasi lain di project yang sama juga harus memakai channel privat.
 
 ## 8. Uji cepat
 
@@ -92,4 +98,25 @@ Tidak perlu disetel. Obrolan memakai kanal **Broadcast** (`dompet-kita-<rumah>`)
 ## 9. Keamanan akun
 
 - Aktifkan **2FA** di akun GitHub (dipakai login Supabase) dan di Supabase.
+- **Authentication → Rate Limits** (batas bawaan Supabase untuk login). Saran untuk Dompet Kita:
+  - *Rate limit for sending emails*: `30` per jam (cukup untuk kode lupa PIN; jauh di bawah batas harian Gmail).
+  - *Rate limit for anonymous users*: `10` per jam per IP (perangkat yang bergabung lewat scan QR).
+  - Lainnya (token refresh, verifikasi OTP, sign-in) biarkan bawaan.
+- **Advisors → Security Advisor**: jalankan sesekali; seharusnya tidak ada peringatan merah untuk tabel Dompet Kita.
 - Project gratis di-pause setelah 1 minggu tanpa aktivitas; aktifkan lagi dari dashboard kalau terjadi.
+
+## 10. Memperbarui project yang sudah berjalan ke 3.0.1
+
+1. **SQL Editor → New query** → tempel seluruh isi [skema-9-keamanan.sql](skema-9-keamanan.sql) → **Run**. Berhasil kalau tidak ada error merah.
+2. **Edge Functions → kirim-notif → Code** → ganti dengan [kirim-notif/index.ts](kirim-notif/index.ts) terbaru → **Deploy**.
+3. Unggah ZIP 3.0.1 ke GitHub seperti biasa.
+4. (Opsional) Setel **Authentication → Rate Limits** seperti di bagian 9.
+5. Cek: kirim pesan di Obrolan dari HP satu ke HP lain. Tanda "sedang mengetik" dan "dibaca" tetap muncul.
+
+Kalau setelah langkah 1 semua penyimpanan ke server tiba-tiba gagal (sangat kecil kemungkinannya), jalankan dua baris ini untuk mematikan pembatas laju, lalu laporkan:
+
+```sql
+alter role authenticator reset pgrst.db_pre_request;
+notify pgrst, 'reload config';
+```
+
